@@ -599,7 +599,8 @@ window.MP_HELP = [
 "Page look: Classic, Pastel script, Minimal caps or Serif changes the screen headings and card labels to match the diary templates. Your colours stay.",
 "Profile name, study blocks, study music playlist and Calendar alert time.",
 "Family progress summary (opt-in) and Connections (Buddy OS).",
-"Your data: backup, restore, export CSV, delete all data. Version history."
+"Your data: backup, restore, export CSV, delete all data. Version history.",
+"Restore settings from an earlier copy (Your data section): if your theme, menu, habits or Connections ever go back to the defaults, pick a time from before it happened. Google Drive keeps earlier copies for about 30 days. Only settings come back; your entries are kept."
 ]
 ],
 [

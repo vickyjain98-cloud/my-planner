@@ -109,6 +109,13 @@
     return r.json();
   };
 
+  /* 1.25.3: earlier copies of planner.json that Drive keeps (about 30 days), to put back lost settings */
+  G.revisions = async () => {
+    const files = await G.listFiles(), f = files["planner.json"]; if (!f) return { id: null, list: [] };
+    const r = await api(`${DRV}/${f.id}/revisions?fields=revisions(id,modifiedTime,size)&pageSize=200`);
+    return { id: f.id, list: ((await r.json()).revisions || []).reverse() };
+  };
+  G.revision = async (fid, rid) => (await api(`${DRV}/${fid}/revisions/${rid}?alt=media`)).json();
   G.deleteFile = (id) => api(`${DRV}/${id}`, { method: "DELETE" });
   /* 1.20: diary photos and imports, stored as image files in the same My Planner folder */
   G.uploadBin = async (name, blob, mime) => {

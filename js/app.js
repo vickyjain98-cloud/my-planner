@@ -1124,7 +1124,7 @@
       <div class="between small"><span class="muted">More apps (health, notes, task apps, webhooks)</span><span class="pill tiny out">Ready to add later</span></div>
       <span class="tiny muted">Every connection is off until you switch it on, shows exactly what it can read, and anything it suggests needs your approval.</span></section>
       <section class="card stack"><span class="lab">Your data</span><span class="small">${mode === "google" ? `Saved privately in the <b>My Planner</b> folder of your Google Drive. Only this app and you can see it.` : `Demo mode: saved in this browser only.`}</span>
-      <div class="row"><button class="btn ghost sm" data-backup>Download backup</button><label class="btn ghost sm" style="cursor:pointer">Restore backup<input type="file" accept="application/json,.json" data-restore hidden></label><button class="btn ghost sm" data-csv>Export daily log (CSV)</button></div>
+      <div class="row">${mode === "google" ? `<button class="btn ghost sm" data-revs>Restore settings from an earlier copy</button>` : ""}<button class="btn ghost sm" data-backup>Download backup</button><label class="btn ghost sm" style="cursor:pointer">Restore backup<input type="file" accept="application/json,.json" data-restore hidden></label><button class="btn ghost sm" data-csv>Export daily log (CSV)</button></div>
       <button class="btn danger sm" data-wipe style="align-self:flex-start">Delete all my data…</button></section></div>
       <p class="tiny muted c mt">My Planner ${MP.VERSION} · <button class="learnlink" data-go="help">Help & user guide</button> · <button class="learnlink" data-vhist>Version history</button> · <a class="learnlink" href="privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a class="learnlink" href="terms.html" target="_blank" rel="noopener">Terms</a> · no ads, no tracking, no analytics.</p>`;
   };
@@ -1295,7 +1295,7 @@
     shell();
     const main = document.getElementById("main");
     if (mode === "signin") { main.innerHTML = signinHTML(MP._msg); return; }
-    if (!P().setupDone) { main.innerHTML = V.setup(); return; }
+    if (!P().setupDone) { main.innerHTML = mode === "google" && !pulled ? firstPullHTML() : V.setup(); return; }
     const top = mode === "google" ? `<div class="mobstatus">${statusPill()}</div>` : `<div class="mobstatus">${statusPill()}</div>`;
     main.innerHTML = top + (isLocked(route) ? lockHTML() : (V[route] || V.today)());
     MP.setupPads(); MP.growTyped && MP.growTyped();
@@ -1334,6 +1334,49 @@
     clearTimeout(saveT); saveT = setTimeout(() => MP.idbSet(cacheKey(), MP.S), 300);
     if (mode === "google") { clearTimeout(syncT); syncT = setTimeout(syncNow, 2500); }
   };
+  /* 1.25.3: on a device (or web address) with no copy yet, load the planner from Drive before anything else.
+     The welcome questions only show if Drive really has no set-up planner. */
+  let pulled = false, pullErr = "";
+  const firstPullHTML = () => `<section class="card stack" style="max-width:520px;margin:12vh auto;text-align:center;gap:14px">
+    <h2>${pullErr ? "Couldn't reach Google Drive" : "Loading your planner from Google Drive…"}</h2>
+    <p class="small muted">${pullErr ? "Your planner is safe in Drive. Check the internet connection and try again." : "One moment. Your settings, theme and entries are on their way."}</p>
+    ${pullErr ? `<div class="row" style="justify-content:center"><button class="btn" data-firstpull>Try again</button></div>` : `<div class="spin" aria-hidden="true"></div>`}
+    ${G.status === "need" ? `<div class="row" style="justify-content:center"><button class="btn" data-firstpull>Connect to Google Drive</button></div>` : ""}</section>`;
+  async function firstPull() {
+    pullErr = ""; MP.render();
+    try { if (!G.valid()) { await G.authorize(false); if (!G.user || !G.user.email) await G.userinfo(); } } catch (e) { pullErr = e.message || "sign-in"; MP.render(); return; }
+    await syncNow();
+    if (!pulled) pullErr = "sync"; MP.render();
+  }
+  /* 1.25.3: put back settings (theme, menu, timetable, habits, Buddy link…) from a copy Drive kept earlier; entries are kept and merged */
+  let REV = null;
+  async function revsDialog() {
+    if (mode !== "google") return;
+    modal(`<h2>Restore settings from an earlier copy</h2><p class="small">Loading the copies Google Drive kept…</p>`);
+    try {
+      if (!G.valid()) { await G.authorize(false); if (!G.user || !G.user.email) await G.userinfo(); }
+      REV = await G.revisions();
+      const L = REV.list.slice(0, 60);
+      modal(`<div class="between"><h2>Restore settings from an earlier copy</h2><button class="tool" data-close aria-label="Close">✕</button></div>
+        <p class="small">Google Drive keeps earlier copies of your planner for about 30 days. Pick a time <b>before</b> your settings went wrong. Only the settings come back (name, theme, menu, timetable, habits, rituals, Connections such as Buddy OS); your days, tasks, journal and diary stay as they are.</p>
+        ${L.length ? `<label class="stack small">Copy saved at<select class="f" id="revpick">${L.map((r) => `<option value="${E(r.id)}">${E(new Date(r.modifiedTime).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }))}</option>`).join("")}</select></label><div id="revprev" class="small mt muted">Choose a copy and tap Check.</div>
+        <div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn ghost" data-revcheck>Check</button><button class="btn" data-revok disabled>Restore these settings</button></div>` : `<p class="small muted">Drive has no earlier copies of your planner.</p>`}`);
+    } catch (e) { modal(`<h2>Couldn't read Drive</h2><p class="small">${E(e.message)}</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Close</button></div>`); }
+  }
+  async function revCheck() {
+    const id = document.getElementById("revpick").value, box = document.getElementById("revprev"), ok = document.querySelector("[data-revok]");
+    box.textContent = "Reading that copy…"; ok.disabled = true;
+    try {
+      const r = MP.sanitize(Object.assign({}, await G.revision(REV.id, id), { v: 1 })), p = r.profile, b = (p.links && p.links.buddy) || {};
+      REV.pick = r;
+      box.innerHTML = p.setupDone ? `<b>${E(p.name || "No name")}</b> · theme ${E(p.theme || "sage")} · ${p.timetable.length} timetable rows · ${p.habits.length} habits · Buddy OS ${b.on ? "<b>on</b>" : "off"}` : "This copy was not set up yet. Pick an earlier time.";
+      ok.disabled = !p.setupDone;
+    } catch (e) { box.textContent = "Couldn't read that copy: " + e.message; }
+  }
+  function revRestore() {
+    if (!REV || !REV.pick) return; const r = REV.pick; r.profile.u = Date.now(); r.profile.seenVersion = MP.VERSION;
+    MP.S = MP.sanitize(MP.merge(MP.S, r)); closeModal(); touchP(); MP.toast("Settings restored"); MP.render(); syncNow();
+  }
   async function syncNow() {
     if (mode !== "google" || !navigator.onLine) return;
     if (!G.valid()) { G.status = "need"; refreshStatus(); return; }
@@ -1346,8 +1389,8 @@
       MP.S = MP.sanitize(merged);
       if (MP.autoAddFromBuddy() && !again) again = true; /* send the decisions straight back to Buddy */
       await MP.idbSet(cacheKey(), MP.S);
-      G.status = "ok";
-      if (changed && !document.activeElement.matches("input,textarea")) MP.render();
+      G.status = "ok"; const wasPulled = pulled; pulled = true;
+      if ((changed || !wasPulled) && !document.activeElement.matches("input,textarea")) MP.render();
       maybeSummary();
       if (!GC.at && !GC.items.length) await gcalLoadCache();
       gcalRefresh();
@@ -1375,9 +1418,10 @@
       mode = "google";
       const cached = await MP.idbGet("state:" + u.sub);
       MP.S = MP.sanitize(cached || MP.blank());
-      G.resetSync(); MP.render();
+      G.resetSync(); pulled = !!(cached && MP.S.profile.setupDone); pullErr = ""; MP.render();
       await syncNow();
-      if (!P().setupDone) MP.render();
+      if (!pulled) pullErr = "sync";
+      MP.render();
     } catch (e) { MP._msg = e.message; if (mode !== "google") mode = "signin"; MP.render(); }
   }
   async function reconnect() { try { await G.authorize(G.hasCal); if (!G.user) await G.userinfo(); G.status = "need"; await syncNow(); } catch (e) { MP.toast(e.message); } }
@@ -1710,6 +1754,10 @@
     const t = e.target.closest("button,[data-done],label.btn"); if (!t) return; const d = t.dataset;
     if (d.go) return go(d.go);
     if (d.signin !== undefined) return signIn();
+    if (d.firstpull !== undefined) return firstPull();
+    if (d.revs !== undefined) return revsDialog();
+    if (d.revcheck !== undefined) return revCheck();
+    if (d.revok !== undefined) return revRestore();
     if (d.demo !== undefined) { mode = "demo"; MP.idbGet("state:demo").then((c) => { MP.S = MP.sanitize(c || MP.blank()); MP.render(); }); return; }
     if (d.resync !== undefined) return reconnect();
     if (d.close !== undefined) return closeModal();
@@ -1956,7 +2004,7 @@
   document.addEventListener("pointercancel", () => { if (drag) { drag.el.remove(); drag = null; MP.render(); } });
 
   /* ---------- start-up ---------- */
-  MP.VERSION = "1.25.2";
+  MP.VERSION = "1.25.3";
   if (MP.sound) MP.sound.onchange = () => { miniPlayer(); if (route === "study") MP.render(); };
   /* Public, read-only helpers for future modules and connectors. */
   MP.api = { today, iso, dayPct, studyHours, streak, tasks, feed: () => MP.buildFeed(MP.S), version: MP.VERSION, schemaVersion: MP.SCHEMA_VERSION };
@@ -1975,7 +2023,7 @@
     if (sub && CFG.clientId) {
       /* Returning on this device: open instantly from the device copy; syncing needs one tap (browsers block automatic sign-in pop-ups). */
       const cached = await MP.idbGet("state:" + sub);
-      if (cached) { mode = "google"; G.user = { sub, email: MP.pref.get("hint") || "" }; MP.S = MP.sanitize(cached); G.status = "need"; MP.render(); openAddLink(); return; }
+      if (cached) { mode = "google"; G.user = { sub, email: MP.pref.get("hint") || "" }; MP.S = MP.sanitize(cached); pulled = !!MP.S.profile.setupDone; G.status = "need"; MP.render(); openAddLink(); return; }
     }
     mode = "signin"; MP.render();
   };

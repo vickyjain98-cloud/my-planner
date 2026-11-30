@@ -55,7 +55,9 @@
   /* Record-level merge: for every record the newer `u` (updated-at) wins; tombstones keep deletions. */
   MP.merge = (a, b) => {
     a = MP.sanitize(a); b = MP.sanitize(b);
-    const out = { v: 1, profile: (b.profile.u || 0) > (a.profile.u || 0) ? b.profile : a.profile };
+    /* 1.25.3: a finished set-up always beats one that was never set up, whatever the time stamps say, so a fresh device can never overwrite a real profile */
+    const sa = !!a.profile.setupDone, sb = !!b.profile.setupDone;
+    const out = { v: 1, profile: sa !== sb ? (sa ? a.profile : b.profile) : (b.profile.u || 0) > (a.profile.u || 0) ? b.profile : a.profile };
     for (const k of MP.MAPS) {
       const m = {};
       const keys = new Set([...Object.keys(a[k]), ...Object.keys(b[k])]);

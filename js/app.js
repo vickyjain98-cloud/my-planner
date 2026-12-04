@@ -437,17 +437,22 @@
     const t = today(), k = iso(t), rec = dayRec(k), a = dailyAff(t), now = nowMin();
     const sec = { m: "Morning", a: "Afternoon", e: "Evening" }; let last = "";
     const rowsArr = ttFor(t);
-    const rows = rowsArr.map((r, i) => {
+    const evItems = [...evOn(k).filter((e) => !isRem(e)).map((e) => ({ ev: 1, start: e.time, end: e.end, txt: e.t, attr: `data-sedit="${E(e.id)}"`, tag: SLABEL[e.kind] || "Event" })), ...gOn(k).filter((g) => !g.allDay).map((g) => ({ ev: 1, start: g.d < k ? "00:00" : g.t, end: (g.d2 || g.d) > k ? "" : g.t2, txt: g.title, attr: `data-gev="${E(g.id)}"`, tag: "Calendar" }))];
+    const merged = [...rowsArr.map((r, i) => ({ r, i, start: r.start })), ...evItems].sort((a, b) => (a.start || "").localeCompare(b.start || ""));
+    const rows = merged.map((it) => {
+      if (it.ev) { let h = ""; const s = secOf(it.start); if (s !== last) { h += `<div class="sechead">${sec[s]}</div>`; last = s; } const st = tMin(it.start), en = it.end ? tMin(it.end) : st + 30, isNow = now >= st && now < en;
+        return h + `<div class="trow evrow ${isNow ? "now" : ""} ${en <= now && !isNow ? "past" : ""}"><span class="ttime">${fmtT(it.start)}${it.end ? " – " + fmtT(it.end) : ""}</span><span style="flex:1"><button class="link left" ${it.attr} style="text-align:left">${E(it.txt)}</button>${isNow ? ' <span class="tiny">· now</span>' : ""}</span><span class="pill tiny">${E(it.tag)}</span></div>`; }
+      const r = it.r, i = it.i;
       let h = ""; const s = secOf(r.start); if (s !== last) { h += `<div class="sechead">${sec[s]}</div>`; last = s; }
       const st = tMin(r.start), en = r.end ? tMin(r.end) : (rowsArr[i + 1] ? tMin(rowsArr[i + 1].start) : 1440);
       const isNow = now >= st && now < (en > st ? en : 1440), past = en > st && en <= now, isS = isAct(r);
       h += `<div class="trow ${isNow ? "now" : ""} ${isS ? "study" : ""} ${past && !isNow ? "past" : ""}"><span class="ttime">${fmtT(r.start)}${r.end ? " – " + fmtT(r.end) : ""}</span><span style="flex:1">${E(r.text)}${isNow ? ' <span class="tiny">· now</span>' : ""}</span>${isS ? `<input type="checkbox" class="cb" data-blk="${E(r.id)}" ${rec.study && rec.study[r.id] ? "checked" : ""} aria-label="Block done">` : '<span style="width:20px"></span>'}</div>`;
       return h;
     }).join("") || `<p class="small muted">No timetable yet. <button class="link" data-go="timetable">Set it up →</button></p>`;
-    const gToday = gOn(k); const gHtml = gToday.length ? `<div class="sechead">Google Calendar</div>${gToday.map((g) => `<div class="trow"><span class="ttime">${E(gTime(g, k))}</span><span style="flex:1"><button class="link left" data-gev="${E(g.id)}">${E(g.title)}</button></span></div>`).join("")}` : "";
+    const gHtml = ""; /* 1.26: timed Google events sit in the timeline above; all-day ones are in Reminders */
     const top = (() => { const picked = topIds(k).map((id) => Object.assign({ id }, MP.S.tasks[id])).filter((x) => !x.done); if (picked.length) return picked; const G = taskGroups(); return [...G.overdue, ...G.today.filter((x) => !x.done)].sort(tByPri).slice(0, 3); })();
     const sr = studyRows(t), done = sr.filter((r) => rec.study && rec.study[r.id]).length;
-    return `<div class="grid sheetgrid"><section class="card" style="padding:12px 14px"><div class="between"><span class="lab">${E(P().name || "My")}'s day</span><span class="tiny muted">Now · ${fmtT(minToT(now))}</span></div>${rows}${gHtml}<div class="between small" style="margin-top:10px"><span class="muted">Study blocks done</span><b>${done} of ${sr.length}</b></div></section>
+    return `<div class="grid sheetgrid mt"><section class="card tb tb-plan" style="padding:12px 14px"><div class="between"><span class="tbl">◷ ${E(P().name || "My")}'s planned day</span><span class="tiny muted">Now · ${fmtT(minToT(now))}</span></div>${rows}${gHtml}<div class="between small" style="margin-top:10px"><span class="muted">Study blocks done</span><b>${done} of ${sr.length}</b></div></section>
       <div class="stack" style="gap:16px"><section class="card stack soft"><div class="between"><span class="lab">Today's affirmation</span>${writeBtns()}</div><p class="quote" style="font-size:19px">“${E(a.text)}”</p></section>
       <section class="card stack"><span class="lab">Top 3 to-dos</span>${top.map((x) => `<label class="row small" style="gap:8px"><input type="checkbox" class="cb" data-done="${E(x.id)}">${E(x.t)}</label>`).join("") || '<span class="small muted">None picked yet.</span>'}</section>
       <section class="card stack"><span class="lab">Wellness check-in</span>${wellRows(rec, k, 24)}</section>
@@ -487,7 +492,7 @@
     const headr = `<div class="between hdr" style="align-items:flex-start"><div><div class="lab">${fmt(t, { weekday: "long", day: "numeric", month: "long" })}</div><h1 class="title">${greet},<br><em>${E(P().name || "friend")}</em></h1></div>
       <div class="stack" style="align-items:flex-end;gap:10px"><div class="row" style="gap:8px"><button class="btn sm" data-sched>${ic("plus", 16)} Add / schedule</button><label class="row small" style="gap:8px"><span class="lab">View</span>${sel("data-tviewsel", [["overview", "Summary"], ["sheet", "Detailed day sheet"], ["clock", "Day clock"], ["journal", "Journal spread"]], tv, 'aria-label="Day view" style="width:auto;font-weight:700"')}</label></div>
       <div class="row">${nm ? `<span class="pill ${nm.m === "Purnima" ? "c-moon" : "c-ama"}">${nm.m === "Purnima" ? "○" : "●"} ${nm.m} ${nm.i === 0 ? "today" : "in " + nm.i + " day" + (nm.i > 1 ? "s" : "")} · ${fmt(nm.d, { weekday: "short", day: "numeric", month: "short" })}</span>` : ""}${p ? `<span class="pill c-portal">✦ ${E(p)}</span>` : ""}${pr.text && pday >= 1 && pday <= pr.len ? `<span class="pill out">3-6-9 · Day ${pday} of ${pr.len}</span>` : ""}</div></div></div>`;
-    if (tv === "sheet") return headr + whatsNewCard() + schedCard() + daySheet();
+    if (tv === "sheet") return headr + whatsNewCard() + `<div class="grid g2 tbgrid">${remBlock()}${todoBlock()}</div>` + upcoming() + daySheet();
     if (tv === "clock") return headr + dayClock();
     if (tv === "journal") return headr + (lockOn() && !unlocked ? `<section class="card stack center"><span class="small">${ic("lock", 16)} Your journal is locked.</span><button class="btn sm" data-go="journal">Unlock</button></section>` : journalSpread());
     const hs = activeHabits().filter((h) => dueOn(h, t) || (h.freq && h.freq.k === "week")), pct = dayPct(t) || 0, tm = moodOf(t);
@@ -498,7 +503,7 @@
       <div class="bar"><i style="width:${sr.length ? (doneB / sr.length) * 100 : 0}%"></i></div><div class="between wrap"><span class="small" style="opacity:.9">${doneB} of ${sr.length} blocks · ${hm(am.done)} of ${hm(am.plan)} done</span><button class="btn inv" data-go="study">Timer</button></div></section></div>
       <section class="card stack mt"><div class="between"><span class="lab">Habits today</span><span class="small accb">${hs.filter((h) => (rec.h || {})[h.id] === "d").length} of ${hs.length} · ${Math.round(pct * 100)}%</span></div>
       ${hs.length ? `<div class="row habrow">${hs.map((h) => { const f = h.freq || {}, cnt = f.k === "count" ? `<b class="tiny">${((rec.hn || {})[h.id] || 0)}/${f.n}</b>` : f.k === "week" ? `<b class="tiny">${weekDone(h, t)}/${f.n} wk</b>` : ""; return `<button class="hb" data-h="${E(h.id)}" aria-label="${E(h.name)}: tap to change">${dots((rec.h || {})[h.id] || "e", (rec.h || {})[h.id])}<span>${E(h.name.split(" ")[0])}</span>${cnt}</button>`; }).join("")}</div><span class="tiny muted">Tap a circle: empty → Done (100%) → Partial (50%) → Missed</span>` : `<span class="small muted">No habits yet. <button class="link" data-go="habits">Add habits →</button></span>`}</section>
-      ${schedCard()}${inboxCard()}${todoCard()}<div class="grid g2 mt">
+      <div class="grid g2 mt tbgrid">${remBlock()}${plannedBlock()}</div>${upcoming()}${inboxCard()}${todoCard().replace('class="card stack mt"', 'class="card stack mt tb tb-todo"')}<div class="grid g2 mt">
       <section class="card stack"><div class="between"><span class="lab">Mood check-in</span><button class="link" data-go="mood">Open →</button></div>
       <div class="row">${Object.keys(MOODCOL).map((w) => `<button class="moodbtn" data-moodq="${w}" style="${tm === w ? `background:${MOODCOL[w]};color:#1d1d1d` : ""}">${w}</button>`).join("")}</div>
       <div class="between"><div><div class="lab">Winning streak</div><div class="big">${streak()} days</div></div><div class="row" style="gap:6px">${[...Array(7)].map((_, i) => { const d = addD(monday(t), i), q = dayPct(d), on = q !== null && q >= 0.7; return `<span class="wd"><span class="wdot ${on ? "on" : ""}"></span>${"MTWTFSS"[i]}</span>`; }).join("")}</div></div></section></div>`;
@@ -1723,7 +1728,33 @@
   /* birthdays & anniversaries go to Google Calendar as yearly events automatically (Settings can turn this off) */
   const autoDate = (did) => { if (mode === "google" && P().autoDates !== false && MP.S.dates[did]) sendKey("date-" + did, { kind: "date", x: MP.S.dates[did] }, true); };
   /* Today card: what's scheduled today, and the next few days */
-  const schedRow = (e, showDate) => `<div class="between wrap sched ${PRICLS[e.pri] || ""}"><button class="link left" data-sedit="${E(e.id)}" style="text-align:left"><b>${showDate ? fmt(parseISO(e.d), { weekday: "short", day: "numeric" }) + " · " : ""}${e.time ? fmtT(e.time) + (e.end ? "–" + fmtT(e.end) : "") : "All day"}</b>${e.tz && e.tzT ? ` <span class="tiny muted">(${fmtT(e.tzT)} ${E(zoneName(e.tz))})</span>` : ""} · ${E(e.t)}${e.guests && e.guests.length ? ` <span class="tiny muted">· ${e.guests.length} guest${e.guests.length > 1 ? "s" : ""}</span>` : ""}</button><span class="row" style="gap:6px">${e.meet && safeLink(e.meet.url) ? `<a class="${soonOrNow(e.d, e.time, e.end) ? "btn sm" : "link tiny"}" href="${E(e.meet.url)}" target="_blank" rel="noopener noreferrer">${soonOrNow(e.d, e.time, e.end) ? "Join" : "Join link"}</a>` : ""}<span class="pill tiny">${E(SLABEL[e.kind] || "Event")}</span>${e.pri ? `<span class="pill tiny ${PRICLS[e.pri]}">${E((SPRI.find((p) => p[0] === e.pri) || [, ""])[1])}</span>` : ""}${e.rem !== undefined && e.rem !== "" ? '<span title="Reminder on" aria-label="Reminder on">🔔</span>' : ""}${e.rep ? `<span class="tiny muted" title="${E(repText(e))}">↻ ${E(repText(e).split(" · ")[0])}</span>` : ""}${calBtn("ev-" + e.id, e.t, { kind: "event", e })}</span></div>`;
+  const schedRow = (e, showDate) => `<div class="between wrap sched ${PRICLS[e.pri] || ""}"><button class="link left" data-sedit="${E(e.id)}" style="text-align:left"><b>${showDate ? fmt(parseISO(e.d), { weekday: "short", day: "numeric" }) + " · " : ""}${e.time ? fmtT(e.time) + (e.end ? "–" + fmtT(e.end) : "") : e.kind === "reminder" ? "All-day reminder" : "All day"}</b>${e.tz && e.tzT ? ` <span class="tiny muted">(${fmtT(e.tzT)} ${E(zoneName(e.tz))})</span>` : ""} · ${E(e.t)}${e.guests && e.guests.length ? ` <span class="tiny muted">· ${e.guests.length} guest${e.guests.length > 1 ? "s" : ""}</span>` : ""}</button><span class="row" style="gap:6px">${e.meet && safeLink(e.meet.url) ? `<a class="${soonOrNow(e.d, e.time, e.end) ? "btn sm" : "link tiny"}" href="${E(e.meet.url)}" target="_blank" rel="noopener noreferrer">${soonOrNow(e.d, e.time, e.end) ? "Join" : "Join link"}</a>` : ""}<span class="pill tiny">${E(SLABEL[e.kind] || "Event")}</span>${e.pri ? `<span class="pill tiny ${PRICLS[e.pri]}">${E((SPRI.find((p) => p[0] === e.pri) || [, ""])[1])}</span>` : ""}${e.rem !== undefined && e.rem !== "" ? '<span title="Reminder on" aria-label="Reminder on">🔔</span>' : ""}${e.rep ? `<span class="tiny muted" title="${E(repText(e))}">↻ ${E(repText(e).split(" · ")[0])}</span>` : ""}${calBtn("ev-" + e.id, e.t, { kind: "event", e })}</span></div>`;
+  /* 1.26: Today in separate coloured blocks — Reminders (yellow), To-dos (green), the planned day (violet), Coming up folded away */
+  const isRem = (e) => e.kind === "reminder" || !e.time;
+  const PRIN = ["Do it now", "Plan for later", "Assign someone", "Ignore"], PRIC = ["pri-urg", "pri-med", "pri-high", "pri-low"];
+  function upcoming() {
+    const t = today(), up = [];
+    for (let i = 1; i <= 7 && up.length < 8; i++) { const kk = iso(addD(t, i)), day = []; evOn(kk).forEach((e) => { if (!["DAILY", "WEEKDAYS", "WEEKENDS"].includes(e.rep)) day.push({ s: e.time || "", h: () => schedRow(Object.assign({}, e, { d: kk }), true) }); }); gOn(kk).forEach((g) => { if (g.d === kk) day.push({ s: g.allDay ? "" : g.t, h: () => gRow(g, kk, true) }); }); day.sort((a, b) => a.s.localeCompare(b.s)).forEach((x) => { if (up.length < 8) up.push(x); }); }
+    return up.length ? `<details class="card mt tbup"><summary><span class="lab">Coming up · next 7 days</span> <span class="pill tiny">${up.length} ▸</span></summary><div class="stack mt" style="gap:4px">${up.map((x) => x.h()).join("")}</div></details>` : "";
+  }
+  function remBlock() {
+    const k = iso(today()), now = minToT(new Date().getHours() * 60 + new Date().getMinutes());
+    const ev = evOn(k).filter(isRem), timed = ev.filter((e) => e.time), allday = ev.filter((e) => !e.time), gAll = gOn(k).filter((g) => g.allDay);
+    const row = (e) => `<div class="${e.time && (e.end || e.time) < now ? "tbpast" : ""}">${schedRow(e)}</div>`;
+    return `<section class="card stack tb tb-rem"><div class="between"><span class="tbl">🔔 Reminders today</span><button class="btn sm" data-sched>${ic("plus", 16)} Add</button></div>
+      ${timed.map(row).join("")}${(allday.length || gAll.length) && timed.length ? '<span class="tiny muted b">All day</span>' : ""}${allday.map(row).join("")}${gAll.map((g) => gRow(g, k)).join("")}
+      ${!ev.length && !gAll.length ? '<span class="small muted">No reminders today.</span>' : ""}</section>`;
+  }
+  function todoBlock() {
+    const G = taskGroups(), open = [...G.overdue, ...G.today.filter((x) => !x.done).sort(tByPri)], dn = G.today.filter((x) => x.done).length;
+    return `<section class="card stack tb tb-todo"><div class="between"><span class="tbl">✓ To-dos today · ${dn} done</span><span class="row" style="gap:6px"><button class="btn sm" data-tnew>${ic("plus", 16)} Task</button><button class="link" data-go="todo">All →</button></span></div>
+      ${open.map((x) => { const p = tPri(x), late = tLate(x); return `<div class="tbtodo"><input type="checkbox" class="cb" data-done="${E(x.id)}" aria-label="Done"><button class="link left" data-tedit="${E(x.id)}" style="flex:1;text-align:left">${E(lineOf(x.t))}</button>${late ? `<span class="pill tiny over">Overdue</span>` : ""}<span class="pill tiny ${PRIC[p]}">${PRIN[p]}</span></div>`; }).join("") || '<span class="small muted">Nothing left for today.</span>'}</section>`;
+  }
+  function plannedBlock() {
+    const k = iso(today()), now = minToT(new Date().getHours() * 60 + new Date().getMinutes());
+    const items = [...evOn(k).filter((e) => !isRem(e)).map((e) => ({ s: e.time, h: `<div class="${(e.end || e.time) < now ? "tbpast" : ""}">${schedRow(e)}</div>` })), ...gOn(k).filter((g) => !g.allDay).map((g) => ({ s: g.d < k ? "" : g.t, h: gRow(g, k) }))].sort((a, b) => a.s.localeCompare(b.s));
+    return `<section class="card stack tb tb-plan"><div class="between"><span class="tbl">◷ Planned today</span><button class="link" data-go="timetable">Timetable →</button></div>${items.map((x) => x.h).join("") || '<span class="small muted">No events or meetings today.</span>'}</section>`;
+  }
   function schedCard() {
     const t = today(), k = iso(t), now = minToT(new Date().getHours() * 60 + new Date().getMinutes());
     const td = [...evOn(k).map((e) => ({ s: e.time || "", h: () => `<div style="${e.time && (e.end || e.time) < now ? "opacity:.6" : ""}">${schedRow(e)}</div>` })), ...gOn(k).map((g) => ({ s: g.allDay || g.d < k ? "" : g.t, h: () => `<div style="${!g.allDay && (g.d2 || g.d) === k && g.t2 < now ? "opacity:.6" : ""}">${gRow(g, k)}</div>` }))].sort((a, b) => a.s.localeCompare(b.s)), up = [];
@@ -2004,7 +2035,7 @@
   document.addEventListener("pointercancel", () => { if (drag) { drag.el.remove(); drag = null; MP.render(); } });
 
   /* ---------- start-up ---------- */
-  MP.VERSION = "1.25.3";
+  MP.VERSION = "1.26";
   if (MP.sound) MP.sound.onchange = () => { miniPlayer(); if (route === "study") MP.render(); };
   /* Public, read-only helpers for future modules and connectors. */
   MP.api = { today, iso, dayPct, studyHours, streak, tasks, feed: () => MP.buildFeed(MP.S), version: MP.VERSION, schemaVersion: MP.SCHEMA_VERSION };

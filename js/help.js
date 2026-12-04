@@ -58,6 +58,10 @@ window.MP_HELP = [
 "Your home screen. Use the View dropdown (top right) to pick how you see your day; the app remembers your choice."
 ],
 [
+"p",
+"Each kind of item has its own coloured block: 🔔 Reminders today (yellow): timed ones first, then all-day ones. ✓ To-dos today (green): with priority and a tick box; overdue ones are marked. ◷ Planned day (violet): your timetable with events and Calendar meetings at their time. Coming up (next 7 days) is folded away; tap it to open."
+],
+[
 "list",
 [
 "Summary: affirmation, next study block, habit circles, to-dos, mood check-in and winning streak.",

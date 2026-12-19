@@ -40,8 +40,8 @@ window.MP_HELP = [
 [
 "list",
 [
-"● Synced to Drive: everything is saved.",
-"○ Tap to sync with Drive: tap once to reconnect (needed once per session). Your entries are already safe on the device.",
+"● Synced just now / Synced 10:42: everything is saved, and shows when the last sync happened. Tap it to sync again. The planner syncs by itself every minute and whenever you come back to it.",
+"○ Tap to sync with Drive, or ⚠ Google Drive needs you to sign in again: your Google sign-in ends when the page reloads (for example in Buddy's Planner tab) or after about an hour. Your first tap anywhere in the planner reconnects it; Google only allows sign-in from a tap. Your entries are already safe on the device.",
 "Offline · saved on this device: keep working; it syncs when you are back online.",
 "Sync problem · tap to retry: check your internet and tap."
 ]

@@ -56,6 +56,7 @@ window.MP_DATA = {
   },
   /* Version history: newest first. Shown once per person after an update ("What's new"). */
   changelog: [
+    { v: "1.26.3", date: "2026-12-19", items: ["Sync shows when it last ran (“Synced just now”, “Synced 10:42”). Tap it to sync again.", "No more hunting for the sync button: if Google sign-in has ended (for example after Buddy’s Planner tab reloads), your first tap anywhere in the planner reconnects and syncs.", "If Google Drive needs you to sign in again, the planner now says so plainly."] },
     { v: "1.26.2", date: "2026-12-19", items: ["In To-Do → Completed tasks, the last column is now headed “Action” and its button says “Reopen”, so it no longer looks like the task’s status. Tap it to put a task back on your list.", "On a phone, Completed tasks now shows Task, Completed and Action, so you can reopen a task there too."] },
     { v: "1.26.1", date: "2026-12-19", items: ["To-dos you add through Buddy now keep their deadline (“by Friday”).", "You can tell Buddy a to-do is done and it gets ticked in your planner. If you changed it in the planner after telling Buddy, your change stays."] },
     { v: "1.26", date: "2026-12-04", items: ["Today is easier to read at a glance. Reminders (yellow), To-dos (green) and the planned day (violet) are now separate blocks, each with its own colour. Coming up is folded away (tap to open).", "All-day reminders say “All-day reminder”. Timed events and Google Calendar meetings sit in the day's timeline at their time, instead of in a separate list."] },

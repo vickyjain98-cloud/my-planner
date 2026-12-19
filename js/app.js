@@ -1258,12 +1258,16 @@
     document.getElementById("sheetin").innerHTML = `<button class="navbtn navadd" data-sched>${ic("plus", 22)}Add / schedule</button>` + SCREENS.filter((s) => shownScreen(s[0])).map((s) => `<button class="navbtn ${route === s[0] ? "on" : ""}" data-go="${s[0]}">${ic(s[0], 22)}${s[1]}</button>${s[0] === "study" ? actNav() : ""}`).join("");
     document.body.classList.toggle("bare", !inApp);
   }
+  /* 1.26.3: when the last sync happened, shown on the sync button */
+  let lastSyncAt = 0, everSynced = false, autoAuthTried = false;
+  const syncedLabel = () => { if (!lastSyncAt) return "Synced to Drive"; const s = (Date.now() - lastSyncAt) / 1000; return s < 90 ? "Synced just now" : "Synced " + fmtT(minToT(new Date(lastSyncAt).getHours() * 60 + new Date(lastSyncAt).getMinutes())); };
   function statusPill() {
     if (mode === "demo") return `<span class="status">Demo · this device only</span>`;
     if (!navigator.onLine) return `<span class="status">Offline · saved on this device</span>`;
     if (G.status === "sync") return `<span class="status ok">● Syncing…</span>`;
-    if (G.status === "ok") return `<span class="status ok">● Synced to Drive</span>`;
+    if (G.status === "ok") return `<button class="status ok" data-resync title="Tap to sync with Drive now">● ${syncedLabel()}</button>`;
     if (G.status === "err") return `<button class="status warn" data-resync>Sync problem · tap to retry</button>`;
+    if (G.status === "need" && everSynced) return `<button class="status warn" data-resync>⚠ Google Drive needs you to sign in again · tap here</button>`;
     return `<button class="status warn" data-resync>○ Tap to sync with Drive</button>`;
   }
   /* ---------- Journal lock (1.12): PIN (stored only as a salted hash) or this device's fingerprint / face ---------- */
@@ -1385,7 +1389,7 @@
   }
   async function syncNow() {
     if (mode !== "google" || !navigator.onLine) return;
-    if (!G.valid()) { G.status = "need"; refreshStatus(); return; }
+    if (!G.valid()) { if (G.status !== "need" && everSynced) MP.toast("Google Drive needs you to sign in again. Tap anywhere, or the button at the top."); G.status = "need"; refreshStatus(); return; }
     if (syncing) { again = true; return; }
     syncing = true; G.status = "sync"; refreshStatus();
     try {
@@ -1395,12 +1399,12 @@
       MP.S = MP.sanitize(merged);
       if (MP.autoAddFromBuddy() && !again) again = true; /* send the decisions straight back to Buddy */
       await MP.idbSet(cacheKey(), MP.S);
-      G.status = "ok"; const wasPulled = pulled; pulled = true;
+      G.status = "ok"; lastSyncAt = Date.now(); everSynced = true; const wasPulled = pulled; pulled = true;
       if ((changed || !wasPulled) && !document.activeElement.matches("input,textarea")) MP.render();
       maybeSummary();
       if (!GC.at && !GC.items.length) await gcalLoadCache();
       gcalRefresh();
-    } catch (e) { G.status = e.reauth ? "need" : "err"; console.warn("sync", e.message); }
+    } catch (e) { G.status = e.reauth ? "need" : "err"; console.warn("sync", e.message); if (e.reauth && everSynced) MP.toast("Google Drive needs you to sign in again. Tap anywhere, or the button at the top."); }
     syncing = false; refreshStatus();
     if (again) { again = false; syncNow(); }
   }
@@ -1430,7 +1434,14 @@
       MP.render();
     } catch (e) { MP._msg = e.message; if (mode !== "google") mode = "signin"; MP.render(); }
   }
-  async function reconnect() { try { await G.authorize(G.hasCal); if (!G.user) await G.userinfo(); G.status = "need"; await syncNow(); } catch (e) { MP.toast(e.message); } }
+  async function reconnect() { try { await G.authorize(G.hasCal); if (!G.user) await G.userinfo(); everSynced = true; G.status = "need"; await syncNow(); } catch (e) { G.status = "need"; everSynced = true; refreshStatus(); MP.toast(e.message + " Tap the button at the top to try again."); } }
+  /* 1.26.3: no tap hunt. When the sign-in has gone (the page was reloaded, e.g. Buddy's Planner tab), the first tap
+     anywhere reconnects. Google only allows its sign-in from a tap, so this is as automatic as browsers allow. Once per load. */
+  document.addEventListener("click", (e) => {
+    if (autoAuthTried || mode !== "google" || G.valid() || !navigator.onLine || !P().setupDone) return;
+    if (e.target.closest && e.target.closest("[data-resync]")) return; /* the button does it itself */
+    autoAuthTried = true; reconnect();
+  }, true);
 
   function signOutDialog() {
     modal(`<h2>Sign out</h2><label class="row small"><input type="checkbox" id="wipeLocal" checked> Also remove my planner from this device (recommended on shared devices)</label><p class="tiny muted">Your data stays safe in your Google Drive either way.</p><div class="row" style="justify-content:flex-end"><button class="btn ghost" data-close>Cancel</button><button class="btn" data-dosignout>Sign out</button></div>`);
@@ -2036,14 +2047,15 @@
   document.addEventListener("pointercancel", () => { if (drag) { drag.el.remove(); drag = null; MP.render(); } });
 
   /* ---------- start-up ---------- */
-  MP.VERSION = "1.26.2";
+  MP.VERSION = "1.26.3";
   if (MP.sound) MP.sound.onchange = () => { miniPlayer(); if (route === "study") MP.render(); };
   /* Public, read-only helpers for future modules and connectors. */
   MP.api = { today, iso, dayPct, studyHours, streak, tasks, feed: () => MP.buildFeed(MP.S), version: MP.VERSION, schemaVersion: MP.SCHEMA_VERSION };
   window.addEventListener("online", () => { refreshStatus(); syncNow(); });
   window.addEventListener("offline", refreshStatus);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { MP.render(); syncNow(); } });
-  setInterval(() => { if (mode === "google" && document.visibilityState === "visible") syncNow(); }, 60000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { MP.render(); if (Date.now() - lastSyncAt > 2 * 60e3) syncNow(); else refreshStatus(); } });
+  window.addEventListener("focus", () => { if (mode === "google" && Date.now() - lastSyncAt > 2 * 60e3) syncNow(); });
+  setInterval(() => { if (mode === "google" && document.visibilityState === "visible") syncNow(); else refreshStatus(); }, 60000);
   setInterval(() => { if (document.visibilityState === "visible" && route === "today" && !document.activeElement.matches("input,textarea,canvas")) MP.render(); }, 60000);
   const openAddLink = () => { if (location.hash === "#add" && mode !== "signin" && P().setupDone) { try { history.replaceState(null, "", "#" + route); } catch (er) {} schedDialog(); } };
   window.addEventListener("hashchange", () => { if (location.hash === "#add") return openAddLink(); const h = location.hash.slice(1); if (V[h] && h !== route && h !== "setup") { route = h; MP.render(); } });

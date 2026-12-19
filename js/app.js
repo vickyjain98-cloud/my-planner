@@ -1168,7 +1168,8 @@
     if (cats.mood) data.mood = past.map((d) => { const r = S.days[iso(d)] || {}; return { date: iso(d), am: (r.mood || {}).am || null, pm: (r.mood || {}).pm || null, sleep: r.sleep ?? null }; }).filter((x) => x.am || x.pm || x.sleep);
     if (cats.journal) data.journal = Object.entries(S.typed).filter(([k, v]) => /^(jr-|journal-)/.test(k) && v && v.l && v.l.some(Boolean)).map(([k, v]) => ({ key: k, date: (k.match(/\d{4}-\d{2}-\d{2}/) || [""])[0], text: v.l.filter(Boolean).join("\n") }));
     if ((S.profile.links.buddy || {}).auto !== false) data.autoAddFromBuddy = true;
-    data.inboxDecisions = Object.entries(S.inbox).filter(([, v]) => v && v.status !== "pending").map(([id, v]) => ({ id, status: v.status }));
+    data.inboxDecisions = Object.entries(S.inbox).filter(([, v]) => v && v.status !== "pending").map(([id, v]) => (v.kind === "done" ? { id: v.ref, status: v.status, task: v.task || null } : { id, status: v.status }));
+    data.decisions = Object.fromEntries(data.inboxDecisions.map((x) => [x.id, x.status]));
     return { schema: "my-planner-feed", schemaVersion: MP.SCHEMA_VERSION, appVersion: MP.VERSION, timeZone: HOME(), generatedAt: new Date().toISOString(), categories: Object.keys(cats).filter((k) => cats[k]), data };
   };
   /* ---------- What's new ---------- */
@@ -1184,7 +1185,7 @@
      the same item at once end up with one record after sync, not two. Returns a short label. */
   function applyInbox(id, it) {
     const pri = it.priority || "", rid = "bd-" + id.replace(/[^\w-]/g, "").slice(0, 60), by = it.by === "owner" ? "You asked Buddy" : "Suggested by Buddy";
-    if (it.kind === "task") putRec("tasks", rid, { t: it.title, d: it.date || iso(today()), due: "", done: false, urg: pri === "high" || pri === "urgent", imp: pri !== "low", c: Date.now() });
+    if (it.kind === "task") putRec("tasks", rid, { t: it.title, d: it.date || iso(today()), due: it.due || "", done: false, urg: pri === "high" || pri === "urgent", imp: pri !== "low", c: Date.now() });
     else if (["event", "reminder", "study"].includes(it.kind)) putRec("events", rid, { d: it.date || iso(today()), time: it.time, end: it.time ? it.end || "" : "", t: it.title, kind: it.kind, pri: pri || "med", rem: it.kind === "reminder" || it.time ? (it.kind === "reminder" ? "0" : "10") : "", rep: "", note: it.why ? by + ": " + it.why : by });
     else if (it.kind === "habit") { P().habits.push({ id: rid, name: it.title.slice(0, 60), def: "", active: true }); touchP(); }
     else if (it.kind === "affirmation") { P().mine.push(it.title); touchP(); }
@@ -2035,7 +2036,7 @@
   document.addEventListener("pointercancel", () => { if (drag) { drag.el.remove(); drag = null; MP.render(); } });
 
   /* ---------- start-up ---------- */
-  MP.VERSION = "1.26";
+  MP.VERSION = "1.26.1";
   if (MP.sound) MP.sound.onchange = () => { miniPlayer(); if (route === "study") MP.render(); };
   /* Public, read-only helpers for future modules and connectors. */
   MP.api = { today, iso, dayPct, studyHours, streak, tasks, feed: () => MP.buildFeed(MP.S), version: MP.VERSION, schemaVersion: MP.SCHEMA_VERSION };

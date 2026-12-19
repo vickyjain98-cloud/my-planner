@@ -672,7 +672,8 @@ window.MP_HELP = [
 "“Add what I tell Buddy without asking” is on by default: say “remind me at 6 pm to call the bank” to Buddy and it appears here within a minute. Untick it to approve each one yourself.",
 "Keep “Show Buddy's own suggestions on Today” ticked if you want Buddy's ideas.",
 "Tick “Let Buddy ring my reminders” if Buddy already alerts you on Telegram or email, so you aren't reminded twice.",
-"Suggestions appear on Today under Suggestions from Buddy, each with a reason. Tap Approve to add it (as a task, reminder, study session, event, habit or affirmation) or Dismiss."
+"Suggestions appear on Today under Suggestions from Buddy, each with a reason. Tap Approve to add it (as a task, reminder, study session, event, habit or affirmation) or Dismiss.",
+"To-dos through Buddy: say “add renew insurance to my to-do list, urgent, by Friday” and it comes in with its priority and deadline. Say “mark the renew insurance to-do as done” and it is ticked here. If you changed that to-do in the planner after telling Buddy, it is left as you set it."
 ]
 ],
 [

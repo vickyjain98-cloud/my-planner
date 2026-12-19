@@ -182,10 +182,32 @@
           if (!L.inbox && !(auto && by === "owner")) return; /* suggestions are off: only what the person told Buddy */
           const kind = ["task", "event", "reminder", "study", "habit", "affirmation", "note", "mood", "journal"].includes(it.kind) ? it.kind : "note";
           const hm = (x) => (/^\d{2}:\d{2}$/.test(x || "") ? x : "");
-          merged.inbox[String(it.id).slice(0, 80)] = { kind, title: String(it.title || "").slice(0, 160), date: /^\d{4}-\d{2}-\d{2}$/.test(it.date || "") ? it.date : "", time: hm(it.time), end: hm(it.end), priority: ["low", "med", "high", "urgent"].includes(it.priority) ? it.priority : "", why: String(it.why || "").slice(0, 240), note: String(it.note || "").slice(0, 4000), by, status: "pending", u: Date.now() };
+          merged.inbox[String(it.id).slice(0, 80)] = { kind, title: String(it.title || "").slice(0, 160), date: /^\d{4}-\d{2}-\d{2}$/.test(it.date || "") ? it.date : "", time: hm(it.time), end: hm(it.end), priority: ["low", "med", "high", "urgent"].includes(it.priority) ? it.priority : "", due: /^\d{4}-\d{2}-\d{2}$/.test(it.due || "") ? it.due : "", why: String(it.why || "").slice(0, 240), note: String(it.note || "").slice(0, 4000), by, status: "pending", u: Date.now() };
         });
         /* Buddy can take back a suggestion the person hasn't decided on yet */
         (Array.isArray(box && box.withdrawn) ? box.withdrawn : []).slice(0, 200).forEach((wid) => { const x = merged.inbox[String(wid).slice(0, 80)]; if (x && x.status === "pending") { x.status = "withdrawn"; x.u = Date.now(); } });
+        /* 1.26.1: Buddy can tick off a to-do the person finished ("mark X as done"). Each entry is a
+           task id, Buddy's own inbox id, or the exact title; or {id|title, at} where at = when the person
+           told Buddy. Handled once; the result goes back in the feed's inboxDecisions. */
+        (Array.isArray(box && box.completed) ? box.completed : []).slice(0, 200).forEach((c) => {
+          const o = c && typeof c === "object" ? c : { id: c }, ref = String(o.id || o.title || "").slice(0, 160).trim(); if (!ref) return;
+          const key = ("done:" + ref).slice(0, 80); if (merged.inbox[key]) return;
+          const open = (id) => { const v = merged.tasks[id]; return v && !v.del ? id : null; };
+          let tid = open(ref) || open("bd-" + ref.replace(/[^\w-]/g, "").slice(0, 60));
+          if (!tid) { const lo = ref.toLowerCase(), hits = Object.entries(merged.tasks).filter(([, v]) => v && !v.del && !v.done && String(v.t || "").trim().toLowerCase() === lo); if (hits.length === 1) tid = hits[0][0]; else if (hits.length > 1) { merged.inbox[key] = { kind: "done", ref, task: "", title: "", status: "ambiguous", by: "owner", u: Date.now() }; return; } }
+          const pend = merged.inbox[ref.slice(0, 80)];
+          if (!tid && pend && pend.status === "pending" && pend.kind === "task") { /* added and finished before it reached the planner: add it ticked */
+            tid = "bd-" + ref.replace(/[^\w-]/g, "").slice(0, 60); const pri = pend.priority || "";
+            merged.tasks[tid] = { t: pend.title, d: pend.date || MP.api.iso(MP.api.today()), due: pend.due || "", done: false, urg: pri === "high" || pri === "urgent", imp: pri !== "low", c: Date.now(), u: 0 };
+            pend.status = "approved"; pend.u = Date.now();
+          }
+          const at = Date.parse(o.at || "") || 0, x = tid && merged.tasks[tid];
+          let st = "not-found";
+          if (x && x.done) st = "already-done";
+          else if (x && at && (x.u || 0) > at) st = "changed"; /* edited in the planner after the person told Buddy: leave it */
+          else if (x) { x.done = true; x.doneAt = Date.now(); x.u = Date.now(); st = "completed"; }
+          merged.inbox[key] = { kind: "done", ref, task: tid || "", title: x ? String(x.t || "").slice(0, 160) : "", status: st, by: "owner", u: Date.now() };
+        });
       }
     } else if (files["buddy-feed.json"]) { try { await G.deleteFile(files["buddy-feed.json"].id); } catch (e) {} delete pushed["buddy-feed.json"]; }
     return merged;

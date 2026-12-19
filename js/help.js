@@ -308,7 +308,7 @@ window.MP_HELP = [
 "A task past its Due date gets a red Past deadline mark.",
 "Today shows your whole list. Tasks you finish today stay there, struck through, until midnight.",
 "Matrix (top right) shows the same tasks as an Eisenhower matrix: Urgent + important (do it now), Important (plan for later), Urgent (assign someone), Neither (ignore or drop). Tick a task there to finish it; tap it to change it. List switches back.",
-"Completed tasks, at the bottom of To-Do, lists every finished task with the date it was created and completed. Tasks finished before 18 Nov 2026 show \u201cbefore 18 Nov 2026\u201d."
+"Completed tasks, at the bottom of To-Do, lists every finished task with the date it was created and completed. Tasks finished before 18 Nov 2026 show \u201cbefore 18 Nov 2026\u201d. Tap \u21ba Reopen in the Action column to put a task back on your list."
 ]
 ]
 ]

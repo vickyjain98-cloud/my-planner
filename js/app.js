@@ -818,8 +818,8 @@
       ${sec("Today", G.today) || '<section class="card mb"><span class="small muted">Nothing for today. Tap New task.</span></section>'}
       ${sec("Upcoming", G.upcoming)}${sec("Inbox · no date yet", G.inbox)}
       <section class="card stack"><div class="between wrap"><span class="lab">Completed tasks · ${G.done.length}</span><input class="f" data-tq placeholder="Search completed tasks" style="width:auto;min-width:200px" aria-label="Search completed tasks"></div>
-      ${Object.keys(months).map((m, i) => `<details ${i === 0 ? "open" : ""}><summary class="small b">${E(m)} · ${months[m].length}</summary><div class="ctab"><div class="ch">Task</div><div class="ch">Priority</div><div class="ch">Created</div><div class="ch">Completed</div><div class="ch"></div>
-        ${months[m].map((t) => `<div class="cr" data-ctrow="${E(t.t.toLowerCase())}"><div>${E(t.t)}</div><div><span class="pill tiny ${TPRI[tPri(t)][1]}">${TPRI[tPri(t)][0]}</span></div><div>${fmtLong(tCreated(t))}</div><div>${t.doneAt ? fmtLong(dayOf(t.doneAt)) : "before 18 Nov 2026"}</div><div><button class="link tiny" data-tundo="${E(t.id)}">Not done</button></div></div>`).join("")}</div></details>`).join("") || '<span class="small muted">Tasks you tick done are listed here with the date each was created and completed.</span>'}</section>`;
+      ${Object.keys(months).map((m, i) => `<details ${i === 0 ? "open" : ""}><summary class="small b">${E(m)} · ${months[m].length}</summary><div class="ctab"><div class="ch">Task</div><div class="ch">Priority</div><div class="ch">Created</div><div class="ch">Completed</div><div class="ch">Action</div>
+        ${months[m].map((t) => `<div class="cr" data-ctrow="${E(t.t.toLowerCase())}"><div>${E(t.t)}</div><div><span class="pill tiny ${TPRI[tPri(t)][1]}">${TPRI[tPri(t)][0]}</span></div><div>${fmtLong(tCreated(t))}</div><div>${t.doneAt ? fmtLong(dayOf(t.doneAt)) : "before 18 Nov 2026"}</div><div><button class="btn ghost sm" data-tundo="${E(t.id)}" title="Put this task back on your to-do list">↺ Reopen</button></div></div>`).join("")}</div></details>`).join("") || '<span class="small muted">Tasks you tick done are listed here with the date each was created and completed.</span>'}</section>`;
   };
   /* The task form: Date, Task, Urgent, Important, Due date, sub-tasks, post-it, 5-minute Calendar block. */
   const chk = (id) => !!(document.getElementById(id) || {}).checked;
@@ -1839,7 +1839,7 @@
     if (d.tsave !== undefined) return taskSave(d.tsave);
     if (d.tpin) { const x = MP.S.tasks[d.tpin]; if (x) { x.pin = !x.pin; if (x.pin) x.pinO = Date.now(); x.u = Date.now(); MP.changed(); MP.render(); MP.toast(x.pin ? "Pinned as a post-it (top right of every screen)" : "Removed from post-its"); } return; }
     if (d.tmove !== undefined) { const to = iso(addD(today(), +d.tmove)), G2 = taskGroups(); G2.overdue.forEach((x) => { const r = MP.S.tasks[x.id]; r.d = to; r.inbox = false; r.u = Date.now(); }); MP.changed(); MP.render(); MP.toast(`Moved ${G2.overdue.length} task${G2.overdue.length === 1 ? "" : "s"} to ${+d.tmove ? "tomorrow" : "today"}`); return; }
-    if (d.tundo) return markDone(d.tundo, false);
+    if (d.tundo) { MP.toast("Reopened: back on your to-do list"); return markDone(d.tundo, false); }
     if (d.pnote) return postitPad(d.pnote);
     if (d.pclose !== undefined) { closeModal(); return MP.render(); }
     if (d.postnav) { let n = 0; try { n = +localStorage.getItem("mp-postidx") || 0; localStorage.setItem("mp-postidx", n + +d.postnav); } catch (er) {} return postitLayer(); }
@@ -2036,7 +2036,7 @@
   document.addEventListener("pointercancel", () => { if (drag) { drag.el.remove(); drag = null; MP.render(); } });
 
   /* ---------- start-up ---------- */
-  MP.VERSION = "1.26.1";
+  MP.VERSION = "1.26.2";
   if (MP.sound) MP.sound.onchange = () => { miniPlayer(); if (route === "study") MP.render(); };
   /* Public, read-only helpers for future modules and connectors. */
   MP.api = { today, iso, dayPct, studyHours, streak, tasks, feed: () => MP.buildFeed(MP.S), version: MP.VERSION, schemaVersion: MP.SCHEMA_VERSION };
